@@ -52,7 +52,7 @@ rules and how many rooms to overbook.
 | Chart 1 | Which kinds of bookings (deposit type, market segment, customer type, distribution channel, meal plan) cancel most, so I know where to require deposits? | Bar chart | Dropdown to switch the category, tooltip, click a bar to filter the other charts |
 | Chart 2 | Are bookings made further ahead, or at a higher average daily rate (ADR), canceled more, so I know which bookings need overbooking cover? | Heatmap | Tooltip, click a cell to filter Charts 1, 3 and 4 |
 | Chart 3 | When in the year do cancellations peak at each hotel, so I know when to tighten or relax booking rules? | Line chart | Tooltip, click or box/lasso select months to filter Chart 2, zoom |
-| Chart 4 | How long before arrival do guests cancel, so I know which cancellations leave time to resell the room and which need overbooking cover? | Custom D3 "Cancellation Countdown" (one distribution curve per group, counting down to arrival day) | Tooltip on hover; rows follow Chart 1's category dropdown; click a row to filter the other charts |
+| Chart 4 | How long before arrival do guests cancel, so I know which cancellations leave time to resell the room and which need overbooking cover? | Custom D3 "Cancellation Countdown" (one distribution curve per market segment, counting down to arrival day) | Tooltip on hover; click a row to filter Charts 1, 2 and 3; a Chart 1 bar or Chart 2 cell filters it |
 
 ## Tableau Draft (Milestone 1)
 

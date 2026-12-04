@@ -9,17 +9,24 @@ from pathlib import Path
 import pandas as pd
 from dash import Dash, Input, Output, State, ctx, dcc, html, no_update
 
-# This file lives in app/, but charts/, data/ and assets/ are one folder up.
+# This file lives in app/, but charts/, data/, assets/ and the custom
+# component are one folder up.
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "custom_component"))
 
+from cancellation_countdown import CancellationCountdown  # noqa: E402
 from charts import FIGURE_LOCK, placeholder  # noqa: E402 (needs the path above)
 from charts.chart1 import (CATEGORIES, DEFAULT_CATEGORY, group_name,
                            make_chart1)
 from charts.chart2 import (LEAD_MAX, LEAD_STEP, PRICE_MAX, PRICE_STEP,
                            label, lead_bin, make_chart2, price_bin)
 from charts.chart3 import make_chart3
+from charts.chart4 import make_chart4
 from data.clean import clean, parse_upload, read_bookings
+
+CHART4_CATEGORY = "market_segment"   # Chart 4 rows, as in the Tableau draft
+D3_URL = "https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"
 
 # Loaded datasets, kept on the server. The browser only stores the key.
 # The sample is loaded once when the server starts, so the button is instant.
@@ -30,7 +37,8 @@ DATA = {SAMPLE_KEY: clean(read_bookings(ROOT / "data" / "hotel_bookings.csv"))}
 MAX_UPLOADS = 2
 
 app = Dash(__name__, title="Hotel Cancellations",
-           assets_folder=str(ROOT / "assets"))
+           assets_folder=str(ROOT / "assets"),
+           external_scripts=[D3_URL])   # D3 draws Chart 4
 server = app.server  # used by gunicorn on Render
 
 
@@ -134,9 +142,19 @@ app.layout = html.Div(className="page", children=[
                    "Chart 2 to those months.",
                    revert_toolbar("status-3", "revert-3"),
                    config=SELECT_TOOLBAR),
-        chart_card("chart4", "Chart 4: How long before arrival do guests "
-                   "cancel?",
-                   "Placeholder until the custom Chart 4 is added."),
+        html.Section(className="card", children=[
+            html.H3("Chart 4: How long before arrival do guests cancel?"),
+            html.Div(id="status-4", className="status card-toolbar"),
+            CancellationCountdown(id="chart4"),
+            html.P("Each row is a market segment. The curve shows when that "
+                   "segment's cancellations happened, counting down to "
+                   "arrival day (0), as a share of the segment's "
+                   "cancellations in each 14-day window. Rows are sorted from "
+                   "earliest to latest cancellers. Hover for the numbers; "
+                   "click a row to filter Charts 1, 2 and 3 (click it again "
+                   "to clear). Custom D3 component.",
+                   className="chart-note"),
+        ]),
     ]),
 ])
 
@@ -205,6 +223,7 @@ def points_with_data(event):
     Input("chart3", "selectedData"),
     Input("chart2", "clickData"),
     Input("chart1", "clickData"),
+    Input("chart4", "clickedRow"),
     Input("chart1-category", "value"),
     Input("revert-1", "n_clicks"),
     Input("revert-2", "n_clicks"),
@@ -214,12 +233,13 @@ def points_with_data(event):
     State("selected-group", "data"),
     prevent_initial_call=True,
 )
-def update_selection(click3, selected3, click2, click1, category,
+def update_selection(click3, selected3, click2, click1, row4, category,
                      _r1, _r2, _r3, key, figure3, group):
     """Chart 3 click/selection -> months (filters Chart 2).
     Chart 2 cell click -> cell (filters Charts 1, 3, 4).
     Chart 1 bar click -> group (filters Charts 2, 3, 4); a second click on
     the same bar, or picking another category, clears it.
+    Chart 4 row click -> market-segment group, the same way as a Chart 1 bar.
     Revert or a new file -> back to the original view.
 
     A chart that redraws reports an empty selection; we ignore those, so only
@@ -259,6 +279,13 @@ def update_selection(click3, selected3, click2, click1, category,
         # repeat click on the same bar still reaches this callback.
         return (no_update, no_update, None if clicked == group else clicked,
                 None, no_update, no_update)
+
+    if trigger == "chart4":
+        if not row4:
+            return unchanged
+        clicked = {"column": CHART4_CATEGORY, "value": row4["value"]}
+        return (no_update, no_update, None if clicked == group else clicked,
+                no_update, no_update, no_update)
 
     if trigger == "chart1-category":
         # The selected bar belongs to the old category, so drop it
@@ -336,20 +363,24 @@ def update_chart2(key, hotels, years, months, group):
     Input("selected-group", "data"),
 )
 def update_chart1(key, hotels, years, cell, category, group):
-    """Chart 1 follows the filters and the cell clicked in Chart 2. Its own
-    selected bar is highlighted, not filtered out."""
+    """Chart 1 follows the filters and the cell clicked in Chart 2. A group
+    of its own category is highlighted; a group picked in Chart 4 (another
+    category) filters it."""
     df = filtered(key, hotels, years)
     if df is None:
         return EMPTY
-    selected = (group["value"] if group and group["column"] == category
-                else None)
+    own = group and group["column"] == category
+    selected = group["value"] if own else None
+    if group and not own:
+        df = in_group(df, group)
     with FIGURE_LOCK:
         return make_chart1(in_cell(df, cell), category, selected)
 
 
 @app.callback(
     Output("chart3", "figure"),
-    Output("chart4", "figure"),
+    Output("chart4", "data"),
+    Output("chart4", "selected"),
     Input("data-key", "data"),
     Input("hotel-filter", "value"),
     Input("year-filter", "value"),
@@ -358,37 +389,46 @@ def update_chart1(key, hotels, years, cell, category, group):
 )
 def update_other_charts(key, hotels, years, cell, group):
     """Charts 3, 4 follow the filters, the cell clicked in Chart 2 and the
-    bar clicked in Chart 1."""
+    group clicked in Chart 1 or 4. A market segment chosen in Chart 4 is
+    highlighted there rather than filtered out."""
     df = filtered(key, hotels, years)
     if df is None:
-        return EMPTY, EMPTY
-    df = in_group(in_cell(df, cell), group)
+        return EMPTY, {"title": "Upload a file to begin", "rows": []}, None
+    df = in_cell(df, cell)
+    own = group and group["column"] == CHART4_CATEGORY
+    df4 = df if own else in_group(df, group)
     with FIGURE_LOCK:
-        return make_chart3(df), placeholder(df, "Chart 4 coming soon")
+        return (make_chart3(in_group(df, group)),
+                make_chart4(df4, CHART4_CATEGORY),
+                group["value"] if own else None)
 
 
 @app.callback(
     Output("status-1", "children"),
     Output("status-2", "children"),
     Output("status-3", "children"),
+    Output("status-4", "children"),
     Input("selected-months", "data"),
     Input("selected-cell", "data"),
     Input("selected-group", "data"),
 )
 def update_status(months, cell, group):
-    """Short notes above Charts 1, 2 and 3 saying what is selected."""
+    """Short notes above Charts 1-4 saying what is selected."""
     names = [f"{h} – {pd.Timestamp(y, m, 1):%b %Y}"
              for h, y, m in (months or [])]
     status2 = f"Showing {', '.join(names)} only." if names else "Showing all months."
     status1 = "Click a bar to filter Charts 2, 3 and 4."
+    status4 = "Click a row to filter Charts 1, 2 and 3."
     filters3 = []   # what Chart 3 is currently limited to
     if group:
-        group_text = (f"{CATEGORIES[group['column']].lower()} "
-                      f"{group_name(group['column'], group['value'])}")
-        status1 = (f"Charts 2, 3 and 4 show only {group_text} bookings. "
-                   "Click the bar again to clear.")
-        status2 += f" Chart 1 bar selected: {group_text}."
-        filters3.append(f"the Chart 1 bar ({group_text})")
+        name = CATEGORIES.get(group["column"], group["column"]).lower()
+        group_text = f"{name} {group_name(group['column'], group['value'])}"
+        source = "Chart 4 row" if group["column"] == CHART4_CATEGORY else "Chart 1 bar"
+        status1 = (f"Selected {group_text} ({source}); the other charts show "
+                   "only these bookings. Click it again to clear.")
+        status2 += f" {source} selected: {group_text}."
+        status4 = status1
+        filters3.append(f"the {source} ({group_text})")
     if cell:
         cell_text = (f"booked {label(cell['lead'], LEAD_STEP, LEAD_MAX)} "
                      "days ahead, "
@@ -400,7 +440,7 @@ def update_status(months, cell, group):
         filters3.append(f"the Chart 2 cell ({cell_text})")
     status3 = ("Showing only bookings in " + " and ".join(filters3) + "."
                if filters3 else "Click or select points to filter Chart 2.")
-    return status1, status2, status3
+    return status1, status2, status3, status4
 
 
 if __name__ == "__main__":
