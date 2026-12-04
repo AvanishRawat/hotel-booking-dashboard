@@ -66,6 +66,17 @@ header h1 { margin: 0 0 6px; font-size: 28px; }
 .card h3 { margin: 0; font-size: 17px; }
 .subtitle { margin: 4px 0 8px; color: var(--muted); font-size: 13px; }
 
+/* Closing summary below the charts */
+.summary { margin-top: 16px; }
+.summary h2 { margin: 0; font-size: 20px; }
+.summary-list {
+  margin: 12px 0 0; padding-left: 22px;
+  display: grid; gap: 12px; line-height: 1.5;
+}
+.summary-list li { padding-left: 4px; }
+.summary-list strong { font-weight: 600; }
+.summary-decision { color: var(--muted); }
+
 .custom-slot {
   height: 360px; display: flex; align-items: center; justify-content: center;
   color: var(--muted); border: 1px dashed var(--border); border-radius: 8px;

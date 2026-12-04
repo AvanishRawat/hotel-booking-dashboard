@@ -23,6 +23,7 @@ from charts.chart2 import (LEAD_MAX, LEAD_STEP, PRICE_MAX, PRICE_STEP,
                            label, lead_bin, make_chart2, price_bin)
 from charts.chart3 import make_chart3
 from charts.chart4 import make_chart4
+from charts.summary import key_findings
 from data.clean import clean, parse_upload, read_bookings
 
 CHART4_CATEGORY = "market_segment"   # Chart 4 rows, as in the Tableau draft
@@ -155,6 +156,13 @@ app.layout = html.Div(className="page", children=[
                    "to clear). Custom D3 component.",
                    className="chart-note"),
         ]),
+    ]),
+
+    html.Section(className="card summary", children=[
+        html.H2("What this means for revenue managers"),
+        html.P("Calculated from the loaded data and the Hotel and Arrival "
+               "year filters above.", className="chart-note"),
+        html.Ol(id="summary-list", className="summary-list"),
     ]),
 ])
 
@@ -441,6 +449,25 @@ def update_status(months, cell, group):
     status3 = ("Showing only bookings in " + " and ".join(filters3) + "."
                if filters3 else "Click or select points to filter Chart 2.")
     return status1, status2, status3, status4
+
+
+@app.callback(
+    Output("summary-list", "children"),
+    Input("data-key", "data"),
+    Input("hotel-filter", "value"),
+    Input("year-filter", "value"),
+)
+def update_summary(key, hotels, years):
+    """Closing summary: one finding per chart and the decision it supports."""
+    df = filtered(key, hotels, years)
+    if df is None:
+        return [html.Li("Load a file to see the key findings.")]
+    findings = key_findings(df)
+    if not findings:
+        return [html.Li("Too few bookings in this selection for findings.")]
+    return [html.Li([html.Strong(takeaway), html.Br(),
+                     html.Span(decision, className="summary-decision")])
+            for takeaway, decision in findings]
 
 
 if __name__ == "__main__":
