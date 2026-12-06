@@ -87,7 +87,7 @@ def make_chart3(df):
         height=360,
         margin=dict(l=55, r=16, t=62, b=78),
         legend=dict(title="Hotel", orientation="h",
-                    yanchor="top", y=-0.28, xanchor="left", x=0),
+                    yanchor="bottom", y=1.0, xanchor="right", x=1),
         plot_bgcolor="white",
         paper_bgcolor="white",
     )
