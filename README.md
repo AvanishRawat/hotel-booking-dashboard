@@ -6,6 +6,71 @@ Dataset: [Hotel Booking Demand](https://www.kaggle.com/datasets/jessemostipak/ho
 **Live app:** https://hotel-booking-dashboard-4b15.onrender.com/
 (hosted on Render's free plan, so the first load after a quiet period can take about a minute)
 
+## Run locally
+
+**You need:** Python 3.12 ([python.org](https://www.python.org/downloads/)), Git, and an
+internet connection (Chart 4 loads the D3 library from a CDN).
+
+**1. Get the code**
+
+```bash
+git clone https://github.com/AvanishRawat/hotel-booking-dashboard.git
+cd hotel-booking-dashboard
+```
+
+**2. Create a virtual environment and install the packages**
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+macOS / Linux:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**3. Start the app** (from the project folder)
+
+```bash
+python app/app.py
+```
+
+**4. Open it:** go to http://127.0.0.1:8050 in your browser, then either click
+**Use default sample data** (loads [`data/hotel_bookings.csv`](data/hotel_bookings.csv))
+or **Upload CSV or Excel** with a file that has the same columns.
+
+Stop the app with **Ctrl + C** in the terminal.
+
+**If something goes wrong**
+
+- *"running scripts is disabled"* when activating on Windows: run
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
+- *Port 8050 already in use*: stop the other copy of the app, or close the
+  terminal it is running in.
+- *Chart 4 is blank*: check the internet connection (D3 is loaded from cdnjs).
+
+### Project structure
+
+```
+app/app.py                     layout, upload, filters, linking, callbacks
+data/clean.py                  reading and cleaning an uploaded file
+data/hotel_bookings.csv        the dataset
+charts/chart1.py ... chart4.py one function per chart
+charts/summary.py              closing "What this means" findings
+custom_component/              Chart 4: custom D3 Dash component (JavaScript + Python wrapper)
+assets/style.css               page styling
+tableau/                       Tableau drafts (Milestone 1)
+report/figures/                chart images for the report
+requirements.txt, .python-version, render.yaml   packages, Python version, Render deployment
+```
+
 ## Dataset
 
 | | |
