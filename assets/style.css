@@ -46,7 +46,8 @@ header h1 { margin: 0 0 6px; font-size: 28px; }
   font-size: 13px;
 }
 .card-control label { color: var(--muted); white-space: nowrap; }
-.card-dropdown { flex: 1; max-width: 260px; }
+/* Fixed width so the chosen option ("Distribution channel") is never cut off */
+.card-dropdown { flex: 0 0 220px; width: 220px; min-width: 220px; }
 /* Chart 1 bars are clickable */
 #chart1 .nsewdrag { cursor: pointer; }
 .control-question, .chart-note {
